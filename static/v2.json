@@ -22,7 +22,7 @@
     },
     {
       "name": "Records",
-      "description": "Record management. Limits: max 25,000 records per record type; max 100 records per bulk operation; max 1,000,000 total references per bulk create/update request (default; configurable; returns 400 BULK_REFERENCE_COUNT_EXCEEDED); max 500 connections per reference field; max 10 connections per hierarchy field."
+      "description": "Record management. Limits: max records per record type 25,000 by default (up to 50,000 Prime / 100,000 Ultimate when package-based limits are enabled); max 100 records per bulk operation; max 1,000,000 total references per bulk create/update request (default; configurable; returns 400 BULK_REFERENCE_COUNT_EXCEEDED); max 500 connections per reference field; max 10 connections per hierarchy field."
     },
     {
       "name": "Fields",
@@ -38,7 +38,7 @@
     },
     {
       "name": "Limits and Quotas",
-      "description": "Public API V2 limits and quotas:\n\n- Workspaces per tenant: 100,000\n- Record types per workspace: 100\n- Records per record type: 25,000\n- Records per bulk request: 100\n- Total references per bulk create/update request: 1,000,000 (default; configurable)\n- Fields per record type: 500\n- long-text fields per record type: 20\n- formula fields per record type: 20\n- reference fields per record type: 30\n- Connections per reference field: 500\n- Connections per hierarchy field: 10\n- Personal views per record type: 100\n- Lookup depth: 5\n- Hierarchy depth: 4\n- Hierarchy count per workspace: 5\n- Formula expression length: 50,000 characters\n- Display name length: 256 characters\n\nExceeding most of these limits returns an HTTP 403 with a specific `errorCode` (e.g. `RECORD_TYPE_LIMIT_EXCEEDED`, `FIELD_LIMIT_EXCEEDED`, `VIEW_LIMIT_EXCEEDED`). The bulk request reference-count limit is the exception: it returns HTTP 400 with `errorCode` `BULK_REFERENCE_COUNT_EXCEEDED`."
+      "description": "Public API V2 limits and quotas:\n\n- Workspaces per tenant: 100,000\n- Record types per workspace: 100\n- Records per record type: 25,000 (default); up to 50,000 (Prime) / 100,000 (Ultimate) when package-based limits are enabled\n- Records per bulk request: 100\n- Total references per bulk create/update request: 1,000,000 (default; configurable)\n- Fields per record type: 500\n- long-text fields per record type: 20\n- formula fields per record type: 20\n- reference fields per record type: 30\n- Connections per reference field: 500\n- Connections per hierarchy field: 10\n- Personal views per record type: 100\n- Lookup depth: 5\n- Hierarchy depth: 4\n- Hierarchy count per workspace: 5\n- Formula expression length: 50,000 characters\n- Display name length: 256 characters\n\nExceeding most of these limits returns an HTTP 403 with a specific `errorCode` (e.g. `RECORD_TYPE_LIMIT_EXCEEDED`, `FIELD_LIMIT_EXCEEDED`, `VIEW_LIMIT_EXCEEDED`). The bulk request reference-count limit is the exception: it returns HTTP 400 with `errorCode` `BULK_REFERENCE_COUNT_EXCEEDED`."
     }
   ],
   "paths": {
@@ -398,6 +398,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "ID of the caller's workspace. For a global record type, send a workspace that uses it: without it, the view is returned name-only. A view limited to another workspace's local fields is also returned name-only",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -469,6 +478,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "ID of the caller's workspace. For a global record type, the caller can't use another workspace's local fields in the view (400), can't change a view that uses them in its filter, coloring or dates (409), and keeps the entries that use them on save. A workspace that doesn't use the record type returns 400. If omitted, the caller is treated as the record type's home workspace, so every workspace's local fields count as another workspace's",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -493,7 +511,7 @@
             }
           },
           "400": {
-            "description": "Bad Request (validation failure)",
+            "description": "Bad Request (validation failure, the view newly uses a field local to another workspace, or scopeWorkspaceId is a workspace that does not use the record type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -533,7 +551,7 @@
             }
           },
           "409": {
-            "description": "Conflict (write conflict — retry; or the view references a field you cannot view — do not retry)",
+            "description": "Conflict (write conflict — retry; or the view references a field you cannot view, or uses another workspace's local fields in its filter, coloring or dates — do not retry)",
             "content": {
               "application/json": {
                 "schema": {
@@ -634,6 +652,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "ID of the caller's workspace. For a global record type, the caller can't use another workspace's local fields in the view (400), can't change a view that uses them in its filter, coloring or dates (409), and keeps the entries that use them on save. A workspace that doesn't use the record type returns 400. If omitted, the caller is treated as the record type's home workspace, so every workspace's local fields count as another workspace's",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -658,7 +685,7 @@
             }
           },
           "400": {
-            "description": "Bad Request (validation failure)",
+            "description": "Bad Request (validation failure, the view newly uses a field local to another workspace, or scopeWorkspaceId is a workspace that does not use the record type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -698,7 +725,7 @@
             }
           },
           "409": {
-            "description": "Conflict (write conflict — retry; or the view references a field you cannot view — do not retry)",
+            "description": "Conflict (write conflict — retry; or the view references a field you cannot view, or uses another workspace's local fields in its filter, coloring or dates — do not retry)",
             "content": {
               "application/json": {
                 "schema": {
@@ -982,7 +1009,7 @@
           "Records"
         ],
         "summary": "Patch Record",
-        "description": "Partially update an existing record using PATCH (merge-patch semantics). Only provided fields will be updated; omitted fields remain unchanged. Setting a field value to JSON null (e.g. {\"data\":{\"F123\":null}}) explicitly clears that field; omitting the key leaves the field untouched. For list-type fields (connections, multi-select), you can use operational updates: [{\"op\": \"add\", \"value\": [...]}, {\"op\": \"remove\", \"value\": [...]}].",
+        "description": "Partially update an existing record using PATCH (merge-patch semantics). Only provided fields will be updated; omitted fields remain unchanged. Setting a field value to JSON null (e.g. {\"data\":{\"F123\":null}}) explicitly clears that field; omitting the key leaves the field untouched. For list-type fields (connections, multi-select), you can use operational updates: [{\"op\": \"add\", \"value\": [...]}, {\"op\": \"remove\", \"value\": [...]}]. Operations are applied in order on top of the stored values: \"add\" ignores values that are already set and \"remove\" ignores values that are not set. For multi-select fields every value must be one of the field's options. A plain array still replaces all values. An unknown option in an operation, an unknown operation or a malformed operation returns 400 INVALID_DATA.",
         "operationId": "patchRecord",
         "parameters": [
           {
@@ -996,10 +1023,73 @@
           }
         ],
         "requestBody": {
+          "description": "Partial record data to update. Only provided fields will be updated.",
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RecordBaseDto"
+              },
+              "examples": {
+                "multiSelectOperations": {
+                  "summary": "Add and remove multi-select options",
+                  "description": "multiSelectOperations",
+                  "value": {
+                    "recordTypeId": "Rt6adb3a3337d23320c4d82ee9",
+                    "data": {
+                      "F6adb3fd2a0e382e4bfe53970": [
+                        {
+                          "op": "add",
+                          "value": [
+                            "option_1",
+                            "option_2"
+                          ]
+                        },
+                        {
+                          "op": "remove",
+                          "value": [
+                            "option_3"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "connectionOperations": {
+                  "summary": "Add and remove connected records",
+                  "description": "connectionOperations",
+                  "value": {
+                    "recordTypeId": "Rt6adb3a3337d23320c4d82ee9",
+                    "data": {
+                      "F6adb3fd2a0e382e4bfe53971": [
+                        {
+                          "op": "add",
+                          "value": [
+                            "Rc6adb3a33c94f0e661afc051e"
+                          ]
+                        },
+                        {
+                          "op": "remove",
+                          "value": [
+                            "Rc6adb3a33c94f0e661afc051f"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "replaceAndClear": {
+                  "summary": "Replace a multi-select value and clear a field",
+                  "description": "replaceAndClear",
+                  "value": {
+                    "recordTypeId": "Rt6adb3a3337d23320c4d82ee9",
+                    "data": {
+                      "F6adb3fd2a0e382e4bfe53970": [
+                        "option_1"
+                      ],
+                      "F6adb3fd2a0e382e4bfe53972": null
+                    }
+                  }
+                }
               }
             }
           },
@@ -1115,6 +1205,14 @@
             "schema": {
               "type": "boolean",
               "default": false
+            }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. Access is checked in that workspace's context; a record belonging to another workspace fails with a per-item BAD_REQUEST error. Honored only when dynamic-workspace scoping is enabled for the caller. The record type's own workspace applies no workspace filter, the same as omitting the parameter.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1355,6 +1453,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. Access is checked in that workspace's context; a record belonging to another workspace fails with a per-item BAD_REQUEST error. Honored only when dynamic-workspace scoping is enabled for the caller. The record type's own workspace applies no workspace filter, the same as omitting the parameter.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1465,6 +1571,14 @@
             "schema": {
               "type": "boolean",
               "default": false
+            }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. Access is checked in that workspace's context; a record belonging to another workspace fails with a per-item BAD_REQUEST error. Honored only when dynamic-workspace scoping is enabled for the caller. The record type's own workspace applies no workspace filter, the same as omitting the parameter.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1949,6 +2063,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a field of a global record type: ID of a dynamic workspace that uses the record type. Access is checked in that workspace's context. The record type's own workspace is the same as omitting the parameter.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2044,7 +2167,7 @@
             }
           },
           "400": {
-            "description": "Bad Request (validation failure; FIELD_REQUIRED_VALUE_MISSING when a required type-specific option is missing, FIELD_VALUE_NOT_UNIQUE when select option displayNames/names are duplicated)",
+            "description": "Bad Request (validation failure; FIELD_REQUIRED_VALUE_MISSING when a required type-specific option is missing, FIELD_VALUE_NOT_UNIQUE when select option displayNames/names are duplicated, FIELD_DISPLAY_NAME_NOT_UNIQUE when the displayName is already used)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2064,7 +2187,7 @@
             }
           },
           "403": {
-            "description": "Forbidden (FIELD_DISPLAY_NAME_NOT_UNIQUE)",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -2209,7 +2332,7 @@
             }
           },
           "400": {
-            "description": "Bad Request (validation failure)",
+            "description": "Bad Request (validation failure; FIELD_DISPLAY_NAME_NOT_UNIQUE when the displayName is already used)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2229,7 +2352,7 @@
             }
           },
           "403": {
-            "description": "Forbidden (FIELD_DISPLAY_NAME_NOT_UNIQUE)",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -2583,7 +2706,7 @@
             }
           },
           "403": {
-            "description": "Forbidden (RECORD_TYPE_LIMIT_EXCEEDED)",
+            "description": "Forbidden (RECORD_TYPE_LIMIT_EXCEEDED, DYNAMIC_RECORD_TYPE_USAGE_LIMIT_EXCEEDED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2905,6 +3028,15 @@
               "maximum": 100,
               "minimum": 1
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "ID of the caller's workspace. For a global record type, send a workspace that uses it: without it, every view is returned name-only. Views limited to another workspace's local fields are left out",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2976,6 +3108,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. The view is created in that workspace, MANAGE access is checked in that workspace's context, and the view can't use another workspace's local fields (400). With the record type's own workspace, the view is created on the global record type itself and every workspace's local fields count as another workspace's. When global record types and dynamic fields are both enabled, scope is required even for home-workspace creation; omitted or blank scope returns 400. When either feature is disabled, creation remains unscoped. Scope is not required for a non-global record type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3000,7 +3141,7 @@
             }
           },
           "400": {
-            "description": "Bad Request (validation failure)",
+            "description": "Bad Request (validation failure, or the view newly uses a field local to another workspace)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3116,6 +3257,14 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. Access is checked in that workspace's context and only records belonging to that workspace are returned. Honored only when dynamic-workspace scoping is enabled for the caller. The record type's own workspace applies no workspace filter, the same as omitting the parameter.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3176,7 +3325,7 @@
           "Records"
         ],
         "summary": "Create Record",
-        "description": "Create a new record in a record type. Subject to limits: max 25,000 records per record type.",
+        "description": "Create a new record in a record type. Subject to limits: max records per record type (default 25,000; up to 50,000 Prime / 100,000 Ultimate when package-based limits are enabled).",
         "operationId": "createRecord",
         "parameters": [
           {
@@ -3429,6 +3578,14 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. Access is checked in that workspace's context and only records belonging to that workspace are returned. Honored only when dynamic-workspace scoping is enabled for the caller. The record type's own workspace applies no workspace filter, the same as omitting the parameter.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3586,6 +3743,14 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. Access is checked in that workspace's context and only records belonging to that workspace are returned. Honored only when dynamic-workspace scoping is enabled for the caller. The record type's own workspace applies no workspace filter, the same as omitting the parameter.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3679,6 +3844,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. Access is checked in that workspace's context; a record belonging to another workspace fails with a per-item BAD_REQUEST error. A putAfterRecordId/putBeforeRecordId anchor from another workspace fails the whole move. Honored only when dynamic-workspace scoping is enabled for the caller. The record type's own workspace applies no workspace filter, the same as omitting the parameter.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3765,6 +3938,374 @@
         }
       }
     },
+    "/v2/record-types/{recordTypeId}/records/export": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "summary": "Export Records",
+        "description": "Stream ALL records the user can VIEW for a record type as a CSV or Excel (.xlsx) file. Columns and their order come from the given view (viewId); otherwise from fieldIds, otherwise all fields. Supports the same filter/grouping parameters as search, plus a single scopeWorkspaceId to scope global record types, so the export matches the on-screen table. The response is streamed to bound memory usage.",
+        "operationId": "exportRecords",
+        "parameters": [
+          {
+            "name": "recordTypeId",
+            "in": "path",
+            "description": "ID of the record type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Export format: CSV or EXCEL",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "viewId",
+            "in": "query",
+            "description": "ID of the table view whose visible columns/order to export",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recordTypeAlias",
+            "in": "query",
+            "description": "Alias of the record type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "JSON filter using the composite filter pattern (same as search)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupingFieldIds",
+            "in": "query",
+            "description": "List of field IDs to group results by",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "ID of the workspace to scope the search to (for global record types); the workspace-link field is resolved automatically from the record type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fieldIds",
+            "in": "query",
+            "description": "List of field IDs to include as columns (fallback when no viewId)",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "*"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "fieldAliases",
+            "in": "query",
+            "description": "List of field aliases to include as columns (fallback when no viewId)",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "*"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request (invalid filter / too many records)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record Type Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "View references a field the caller can't view, or is limited to another workspace by its local fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "summary": "Export Records With View State",
+        "description": "Same as GET /record-types/{recordTypeId}/records/export, but the JSON body carries the caller's current (possibly unsaved) view filters, grouping and sorting, in the same format a view stores. Each aspect present in the body replaces the saved view's value (an empty list clears it); omitted aspects fall back to the saved view given by viewId. Use it to export exactly what a user sees after changing a view without saving it (e.g. view-only access). An optional coloring (the view's metadata.coloring format) replaces the saved row coloring used for Excel cell fills.",
+        "operationId": "exportRecordsWithViewState",
+        "parameters": [
+          {
+            "name": "recordTypeId",
+            "in": "path",
+            "description": "ID of the record type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Export format: CSV or EXCEL",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "viewId",
+            "in": "query",
+            "description": "ID of the table view whose visible columns/order (and, unless overridden by the body, filters/grouping/sorting) to export",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recordTypeAlias",
+            "in": "query",
+            "description": "Alias of the record type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "JSON filter using the composite filter pattern (same as search)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupingFieldIds",
+            "in": "query",
+            "description": "List of field IDs to group results by",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "ID of the workspace to scope the search to (for global record types); the workspace-link field is resolved automatically from the record type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fieldIds",
+            "in": "query",
+            "description": "List of field IDs to include as columns (fallback when no viewId)",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "*"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "fieldAliases",
+            "in": "query",
+            "description": "List of field aliases to include as columns (fallback when no viewId)",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "*"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Current view filters/grouping/sorting; omitted aspects use the saved view",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordExportViewStateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request (invalid filter / view state / too many records)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record Type Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "View references a field the caller can't view, or is limited to another workspace by its local fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v2/record-types/{recordTypeId}/fields": {
       "get": {
         "tags": [
@@ -3803,6 +4344,15 @@
               "default": 20,
               "maximum": 100,
               "minimum": 1
+            }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. Access is checked in that workspace's context, and the fields that workspace added to the record type are included. The record type's own workspace is the same as omitting the parameter.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -3864,7 +4414,7 @@
           "Fields"
         ],
         "summary": "Create Field",
-        "description": "Create a new field in a record type. Subject to limits: max 500 fields per record type, max 20 long-text fields, max 20 formula fields, max 30 reference fields per record type. The type-specific options object is required and validated against the field's type: dateOptions.dateFormat for date; numberOptions for number/percentage/currency (numberOptions.currency is additionally required for currency); userOptions.multipleUsersAllowed for user; and a non-empty options list with unique, non-blank displayNames for single-select/multi-select. The lookup and document types are not directly creatable and are rejected with 400 INVALID_DATA.",
+        "description": "Create a new field in a record type. Subject to limits: max 500 fields per record type, max 20 long-text fields, max 20 formula fields, max 30 reference fields per record type. Omit the top-level id and imsOrgId: these properties are server-managed. Supplied top-level identity properties are ignored and a new field ID is generated. When copying a field response into a create request, choose a unique displayName within the destination record type. POST is not idempotent and does not update an existing field. The type-specific options object is required and validated against the field's type: dateOptions.dateFormat for date; numberOptions for number/percentage/currency (numberOptions.currency is additionally required for currency); userOptions.multipleUsersAllowed for user; and a non-empty options list with unique, non-blank displayNames for single-select/multi-select. The lookup and document types are not directly creatable and are rejected with 400 INVALID_DATA.",
         "operationId": "createField",
         "parameters": [
           {
@@ -3872,6 +4422,15 @@
             "in": "path",
             "description": "ID of the record type",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeWorkspaceId",
+            "in": "query",
+            "description": "For a global record type: ID of a dynamic workspace that uses it. The field is added for that workspace only, and MANAGE access is checked in that workspace's context. With the record type's own workspace, the field is added to the global record type itself, the same as omitting the parameter.",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -3899,7 +4458,7 @@
             }
           },
           "400": {
-            "description": "Bad Request (validation failure; FIELD_REQUIRED_VALUE_MISSING when a required type-specific option is missing, FIELD_VALUE_NOT_UNIQUE when select option displayNames/names are duplicated)",
+            "description": "Bad Request (validation failure; FIELD_REQUIRED_VALUE_MISSING when a required type-specific option is missing, FIELD_VALUE_NOT_UNIQUE when select option displayNames/names are duplicated, FIELD_DISPLAY_NAME_NOT_UNIQUE when the displayName is already used)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3919,7 +4478,7 @@
             }
           },
           "403": {
-            "description": "Forbidden (FIELD_LIMIT_EXCEEDED, LONG_TEXT_FIELD_LIMIT_EXCEEDED, FORMULA_FIELD_COUNT_LIMIT_EXCEEDED, REFERENCE_FIELDS_COUNT_LIMIT_EXCEEDED, FIELD_DISPLAY_NAME_NOT_UNIQUE)",
+            "description": "Forbidden (FIELD_LIMIT_EXCEEDED, LONG_TEXT_FIELD_LIMIT_EXCEEDED, FORMULA_FIELD_COUNT_LIMIT_EXCEEDED, REFERENCE_FIELDS_COUNT_LIMIT_EXCEEDED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4597,176 +5156,6 @@
         }
       }
     },
-    "/v2/record-types/{recordTypeId}/records/export": {
-      "get": {
-        "tags": [
-          "Records"
-        ],
-        "summary": "Export Records",
-        "description": "Stream ALL records the user can VIEW for a record type as a CSV or Excel (.xlsx) file. Columns and their order come from the given view (viewId); otherwise from fieldIds, otherwise all fields. Supports the same filter/grouping parameters as search, plus a single scopeWorkspaceId to scope global record types, so the export matches the on-screen table. The response is streamed to bound memory usage.",
-        "operationId": "exportRecords",
-        "parameters": [
-          {
-            "name": "recordTypeId",
-            "in": "path",
-            "description": "ID of the record type",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "type",
-            "in": "query",
-            "description": "Export format: CSV or EXCEL",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "viewId",
-            "in": "query",
-            "description": "ID of the table view whose visible columns/order to export",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "recordTypeAlias",
-            "in": "query",
-            "description": "Alias of the record type",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "filter",
-            "in": "query",
-            "description": "JSON filter using the composite filter pattern (same as search)",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "groupingFieldIds",
-            "in": "query",
-            "description": "List of field IDs to group results by",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "name": "scopeWorkspaceId",
-            "in": "query",
-            "description": "ID of the workspace to scope the search to (for global record types); the workspace-link field is resolved automatically from the record type",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "fieldIds",
-            "in": "query",
-            "description": "List of field IDs to include as columns (fallback when no viewId)",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "default": [
-                "*"
-              ],
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "name": "fieldAliases",
-            "in": "query",
-            "description": "List of field aliases to include as columns (fallback when no viewId)",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "default": [
-                "*"
-              ],
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StreamingResponseBody"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request (invalid filter / too many records)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/V2ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/V2ProblemDetail"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/V2ProblemDetail"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Record Type Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/V2ProblemDetail"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/V2ProblemDetail"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v2/permissions/{resourceType}/{resourceId}": {
       "get": {
         "tags": [
@@ -5377,11 +5766,1578 @@
               "MIN",
               "MAX",
               "EMPTY_COUNT",
-              "NOT_EMPTY_COUNT",
-              "FILLED_COUNT"
+              "NOT_EMPTY_COUNT"
             ]
           }
         }
+      },
+      "ComposedAggregateQuery": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedQuery"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "pattern": "^aggregate$"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "fieldId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fieldType": {
+                "type": "string",
+                "minLength": 1
+              },
+              "function": {
+                "type": "string",
+                "enum": [
+                  "SUM",
+                  "AVG",
+                  "MIN",
+                  "MAX",
+                  "EMPTY_COUNT",
+                  "NOT_EMPTY_COUNT"
+                ]
+              },
+              "filters": {
+                "$ref": "#/components/schemas/ComposedFilters"
+              }
+            }
+          }
+        ],
+        "required": [
+          "fieldId",
+          "fieldType",
+          "filters",
+          "function",
+          "id"
+        ]
+      },
+      "ComposedBarChart": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "categoryFieldId": {
+                "type": "string",
+                "maxLength": 2147483647,
+                "minLength": 1
+              },
+              "coverage": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "subset"
+                ]
+              },
+              "categories": {
+                "type": "array",
+                "items": {},
+                "maxItems": 2147483647,
+                "minItems": 1
+              },
+              "series": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedSeries"
+                },
+                "maxItems": 2147483647,
+                "minItems": 1
+              },
+              "orientation": {
+                "type": "string",
+                "enum": [
+                  "horizontal",
+                  "vertical"
+                ]
+              },
+              "stacked": {
+                "type": "boolean"
+              },
+              "xAxisTitle": {
+                "type": "string"
+              },
+              "yAxisTitle": {
+                "type": "string"
+              },
+              "max": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0
+              },
+              "axisTicks": {
+                "type": "integer",
+                "format": "int32",
+                "maximum": 100,
+                "minimum": 2
+              },
+              "showValueLabels": {
+                "type": "boolean"
+              },
+              "width": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "required": [
+          "categories",
+          "component",
+          "id",
+          "title"
+        ]
+      },
+      "ComposedBinding": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^/queries/[a-zA-Z][a-zA-Z0-9_-]*$"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "ComposedCategory": {
+        "type": "object",
+        "properties": {
+          "optionName": {
+            "type": "string",
+            "maxLength": 2147483647,
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "pattern": "(?s).*\\S.*"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ComposedBinding"
+          }
+        },
+        "required": [
+          "label",
+          "result"
+        ]
+      },
+      "ComposedComponent": {
+        "description": "A definition component, selected by its component name.",
+        "discriminator": {
+          "propertyName": "component"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ComposedLayout"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedStatStrip"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedBarChart"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedDonutChart"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedRecordList"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedHeading"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedTextPanel"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedGauge"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedMeterList"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedFunnelChart"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedLineChart"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedTreeTable"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedDataTablePlus"
+          }
+        ],
+        "properties": {
+          "component": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "component"
+        ]
+      },
+      "ComposedCondition": {
+        "type": "object",
+        "properties": {
+          "fieldId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "is",
+              "isNot",
+              "contains",
+              "doesNotContain",
+              "isEmpty",
+              "isNotEmpty",
+              "greaterThan",
+              "greaterThanOrEqual",
+              "lessThan",
+              "lessThanOrEqual",
+              "isAfter",
+              "isBefore",
+              "isBetween",
+              "isNotBetween",
+              "isAnyOf",
+              "isNoneOf",
+              "hasAnyOf",
+              "hasAllOf",
+              "hasNoneOf",
+              "isExactly"
+            ]
+          },
+          "value": {}
+        },
+        "required": [
+          "condition",
+          "fieldId"
+        ]
+      },
+      "ComposedDataTableConnection": {
+        "type": "object",
+        "properties": {
+          "referenceFieldId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedDataTableField"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "maxChildren": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "fields",
+          "referenceFieldId"
+        ]
+      },
+      "ComposedDataTableField": {
+        "type": "object",
+        "properties": {
+          "fieldId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fieldId"
+        ]
+      },
+      "ComposedDataTablePlus": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ComposedBinding"
+              },
+              "titleFieldId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "titleColumnLabel": {
+                "type": "string"
+              },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedDataTableField"
+                },
+                "maxItems": 10,
+                "minItems": 0
+              },
+              "connections": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedDataTableConnection"
+                },
+                "maxItems": 5,
+                "minItems": 1
+              },
+              "defaultExpanded": {
+                "type": "boolean"
+              }
+            }
+          }
+        ],
+        "required": [
+          "component",
+          "connections",
+          "id",
+          "result",
+          "title",
+          "titleFieldId"
+        ]
+      },
+      "ComposedDelta": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/ComposedBinding"
+          },
+          "label": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "negative",
+              "neutral"
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "ComposedDonutChart": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "categoryFieldId": {
+                "type": "string",
+                "maxLength": 2147483647,
+                "minLength": 1
+              },
+              "coverage": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "subset"
+                ]
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedCategory"
+                },
+                "maxItems": 2147483647,
+                "minItems": 1
+              },
+              "segments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedSegment"
+                },
+                "maxItems": 2147483647,
+                "minItems": 1
+              },
+              "variant": {
+                "type": "string",
+                "enum": [
+                  "categorical",
+                  "binary"
+                ]
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "semicircle"
+                ]
+              },
+              "legend": {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "left",
+                  "none"
+                ]
+              },
+              "benchmark": {},
+              "centerSummary": {},
+              "size": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "required": [
+          "component",
+          "id",
+          "title"
+        ]
+      },
+      "ComposedFilterGroup": {
+        "type": "object",
+        "properties": {
+          "operator": {
+            "type": "string",
+            "enum": [
+              "and",
+              "or"
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedCondition"
+            },
+            "maxItems": 2147483647,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "conditions",
+          "operator"
+        ]
+      },
+      "ComposedFilters": {
+        "type": "object",
+        "properties": {
+          "operator": {
+            "type": "string",
+            "enum": [
+              "and",
+              "or"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedFilterGroup"
+            }
+          }
+        },
+        "required": [
+          "groups",
+          "operator"
+        ]
+      },
+      "ComposedFunnelChart": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "stages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedFunnelStage"
+                },
+                "maxItems": 8,
+                "minItems": 2
+              },
+              "orientation": {
+                "type": "string",
+                "enum": [
+                  "horizontal",
+                  "vertical"
+                ]
+              }
+            }
+          }
+        ],
+        "required": [
+          "component",
+          "id",
+          "stages",
+          "title"
+        ]
+      },
+      "ComposedFunnelStage": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "(?s).*\\S.*"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ComposedBinding"
+          }
+        },
+        "required": [
+          "name",
+          "result"
+        ]
+      },
+      "ComposedGauge": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "label": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "value": {
+                "$ref": "#/components/schemas/ComposedBinding"
+              },
+              "max": {},
+              "variant": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "success",
+                  "warning",
+                  "danger"
+                ]
+              }
+            }
+          }
+        ],
+        "required": [
+          "component",
+          "id",
+          "max",
+          "title",
+          "value"
+        ]
+      },
+      "ComposedHeading": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "description": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              }
+            }
+          }
+        ],
+        "required": [
+          "component",
+          "id",
+          "text"
+        ]
+      },
+      "ComposedLayout": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "children": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                },
+                "maxItems": 2147483647,
+                "minItems": 1
+              },
+              "columns": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1
+              }
+            }
+          }
+        ],
+        "required": [
+          "children",
+          "component",
+          "id"
+        ]
+      },
+      "ComposedLineChart": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "(?s).*\\S.*"
+                },
+                "maxItems": 12,
+                "minItems": 2
+              },
+              "series": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedLineSeries"
+                },
+                "maxItems": 4,
+                "minItems": 1
+              },
+              "max": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0
+              },
+              "axisTicks": {
+                "type": "integer",
+                "format": "int32",
+                "maximum": 10,
+                "minimum": 2
+              },
+              "showArea": {
+                "type": "boolean"
+              },
+              "showMarkers": {
+                "type": "boolean"
+              }
+            }
+          }
+        ],
+        "required": [
+          "categories",
+          "component",
+          "id",
+          "series",
+          "title"
+        ]
+      },
+      "ComposedLineSeries": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 2147483647,
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "pattern": "(?s).*\\S.*"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedBinding"
+            },
+            "maxItems": 2147483647,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "label",
+          "results"
+        ]
+      },
+      "ComposedListColumn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "ComposedMeterList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedMeterRow"
+                },
+                "maxItems": 10,
+                "minItems": 1
+              },
+              "max": {}
+            }
+          }
+        ],
+        "required": [
+          "component",
+          "id",
+          "rows",
+          "title"
+        ]
+      },
+      "ComposedMeterRow": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "pattern": "(?s).*\\S.*"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ComposedBinding"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "default",
+              "success",
+              "warning",
+              "danger"
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ]
+      },
+      "ComposedQuery": {
+        "description": "A declared query: an aggregate (kind aggregate or omitted) or a records page (kind records).",
+        "discriminator": {
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ComposedAggregateQuery"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedRecordsQuery"
+          }
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "ComposedRecordList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ComposedBinding"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "columns",
+                  "subtitle"
+                ]
+              },
+              "titleFieldId": {
+                "type": "string",
+                "maxLength": 2147483647,
+                "minLength": 1
+              },
+              "subtitleFieldId": {
+                "type": "string",
+                "maxLength": 2147483647,
+                "minLength": 1
+              },
+              "metaFieldId": {
+                "type": "string",
+                "maxLength": 2147483647,
+                "minLength": 1
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "record",
+                  "chart",
+                  "calendar",
+                  "info",
+                  "check",
+                  "warning"
+                ]
+              },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedListColumn"
+                }
+              },
+              "showColumnHeaders": {
+                "type": "boolean"
+              },
+              "titleColumnLabel": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "pattern": "^openRecord$"
+              }
+            }
+          }
+        ],
+        "required": [
+          "component",
+          "id",
+          "result",
+          "title"
+        ]
+      },
+      "ComposedRecordsQuery": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedQuery"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "pattern": "^records$"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "fieldIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "maxItems": 2147483647,
+                "minItems": 1
+              },
+              "filters": {
+                "$ref": "#/components/schemas/ComposedFilters"
+              },
+              "limit": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1
+              },
+              "offset": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "sorting": {
+                "$ref": "#/components/schemas/ComposedSorting"
+              }
+            }
+          }
+        ],
+        "required": [
+          "fieldIds",
+          "filters",
+          "id",
+          "kind",
+          "offset"
+        ]
+      },
+      "ComposedSegment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 2147483647,
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result": {
+            "$ref": "#/components/schemas/ComposedBinding"
+          }
+        },
+        "required": [
+          "name",
+          "result"
+        ]
+      },
+      "ComposedSeries": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 2147483647,
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedBinding"
+            },
+            "maxItems": 2147483647,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "label",
+          "results"
+        ]
+      },
+      "ComposedSorting": {
+        "type": "object",
+        "properties": {
+          "fieldId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        },
+        "required": [
+          "direction",
+          "fieldId"
+        ]
+      },
+      "ComposedSparkline": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedBinding"
+            },
+            "maxItems": 2147483647,
+            "minItems": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "line",
+              "bar"
+            ]
+          },
+          "colorIndex": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "area": {
+            "type": "boolean"
+          },
+          "endDot": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "number",
+            "format": "double"
+          },
+          "targetLabel": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number",
+            "format": "double"
+          },
+          "max": {
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0
+          },
+          "width": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "ComposedSpecScope": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recordTypeId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "recordTypeId",
+          "workspaceId"
+        ]
+      },
+      "ComposedStat": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "pattern": "(?s).*\\S.*"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ComposedBinding"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "default",
+              "success",
+              "warning",
+              "danger"
+            ]
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "record",
+              "chart",
+              "calendar",
+              "info",
+              "check",
+              "warning"
+            ]
+          },
+          "infoIcon": {},
+          "delta": {
+            "$ref": "#/components/schemas/ComposedDelta"
+          },
+          "sparkline": {
+            "$ref": "#/components/schemas/ComposedSparkline"
+          }
+        },
+        "required": [
+          "label",
+          "result"
+        ]
+      },
+      "ComposedStatStrip": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "columns": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1
+              },
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "joined",
+                  "separate"
+                ]
+              },
+              "stats": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedStat"
+                },
+                "maxItems": 2147483647,
+                "minItems": 1
+              },
+              "width": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "required": [
+          "columns",
+          "component",
+          "id",
+          "layout",
+          "stats"
+        ]
+      },
+      "ComposedTextBlock": {
+        "description": "A text panel block, selected by its type.",
+        "discriminator": {
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ComposedTextHeading"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedTextParagraph"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedTextList"
+          }
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "ComposedTextHeading": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedTextBlock"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              }
+            }
+          }
+        ],
+        "required": [
+          "text",
+          "type"
+        ]
+      },
+      "ComposedTextList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedTextBlock"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "ordered": {
+                "type": "boolean"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedTextListItem"
+                },
+                "maxItems": 2147483647,
+                "minItems": 1
+              }
+            }
+          }
+        ],
+        "required": [
+          "items",
+          "type"
+        ]
+      },
+      "ComposedTextListItem": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "pattern": "(?s).*\\S.*"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedTextListItem"
+            },
+            "maxItems": 2147483647,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "ComposedTextPanel": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "subtitle": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "body": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedTextBlock"
+                },
+                "maxItems": 2147483647,
+                "minItems": 1
+              }
+            }
+          }
+        ],
+        "required": [
+          "body",
+          "component",
+          "id",
+          "title"
+        ]
+      },
+      "ComposedTextParagraph": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedTextBlock"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              }
+            }
+          }
+        ],
+        "required": [
+          "text",
+          "type"
+        ]
+      },
+      "ComposedTreeColumn": {
+        "type": "object",
+        "properties": {
+          "fieldId": {
+            "type": "string",
+            "maxLength": 2147483647,
+            "minLength": 1
+          },
+          "childFieldId": {
+            "type": "string",
+            "maxLength": 2147483647,
+            "minLength": 1
+          },
+          "label": {
+            "type": "string"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end"
+            ]
+          }
+        }
+      },
+      "ComposedTreeTable": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ComposedComponent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "component": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "(?s).*\\S.*"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ComposedBinding"
+              },
+              "titleFieldId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "titleColumnLabel": {
+                "type": "string"
+              },
+              "referenceFieldId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComposedTreeColumn"
+                },
+                "maxItems": 10,
+                "minItems": 1
+              },
+              "maxChildren": {
+                "type": "integer",
+                "format": "int32",
+                "maximum": 50,
+                "minimum": 1
+              },
+              "defaultExpanded": {
+                "type": "boolean"
+              }
+            }
+          }
+        ],
+        "required": [
+          "columns",
+          "component",
+          "id",
+          "referenceFieldId",
+          "result",
+          "title",
+          "titleFieldId"
+        ]
+      },
+      "ComposedViewSpec": {
+        "type": "object",
+        "description": "Definition-only planning-composed-view source: declared queries and the components bound to them, never resolved results or record snapshots.",
+        "properties": {
+          "format": {
+            "type": "string",
+            "pattern": "^planning-composed-view$"
+          },
+          "formatVersion": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1,
+            "minimum": 1
+          },
+          "a2uiVersion": {
+            "type": "string",
+            "pattern": "^v0\\.9\\.1$"
+          },
+          "catalogId": {
+            "type": "string",
+            "pattern": "^planning-composed-view/v1$"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ComposedSpecScope"
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedQuery"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComposedComponent"
+            },
+            "maxItems": 2147483647,
+            "minItems": 2
+          }
+        },
+        "required": [
+          "a2uiVersion",
+          "catalogId",
+          "components",
+          "format",
+          "formatVersion",
+          "queries",
+          "scope"
+        ]
       },
       "DynamicFieldMetadataDto": {
         "type": "object",
@@ -5663,11 +7619,12 @@
               "timeline",
               "calendar",
               "list",
-              "gallery"
+              "gallery",
+              "composed"
             ],
             "example": "table",
             "minLength": 1,
-            "pattern": "table|timeline|calendar|list|gallery"
+            "pattern": "table|timeline|calendar|list|gallery|composed"
           },
           "recordTypeId": {
             "type": "string",
@@ -5700,6 +7657,10 @@
             "$ref": "#/components/schemas/ViewMetadataDto",
             "description": "View-specific metadata (column widths, date fields, etc.)"
           },
+          "spec": {
+            "$ref": "#/components/schemas/ComposedViewSpec",
+            "description": "Definition-only planning-composed-view envelope for type composed: format, formatVersion, a2uiVersion, catalogId, scope, queries and components. Required on create and PUT, where it is a complete replacement; on PATCH, omit it (or send null) to keep the current definition. No resolved results or record snapshots. Requires planning-magic-views. Other view types must omit this property."
+          },
           "isHidden": {
             "type": "boolean",
             "description": "Whether this view is hidden from the view list",
@@ -5724,6 +7685,11 @@
               "INACCESSIBLE",
               "HAS_RESTRICTED_CONTENT"
             ],
+            "readOnly": true
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ViewUsageDto",
+            "description": "Grouping and sorting levels the view has saved, including levels on fields the caller can't see (local fields of other workspaces, restricted fields), which are left out of `grouping` and `sorting`. Returned only when local fields in global record types are enabled. Read-only.",
             "readOnly": true
           }
         },
@@ -5833,6 +7799,27 @@
             "description": "Dynamic field metadata for global/dynamic record types"
           }
         }
+      },
+      "ViewUsageDto": {
+        "type": "object",
+        "description": "Grouping and sorting levels the view has saved, including levels on fields the caller can't see (local fields of other workspaces, restricted fields), which are left out of `grouping` and `sorting`. Read-only.",
+        "properties": {
+          "groupingCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of saved grouping levels. At most 3 levels are allowed in total.",
+            "example": 1,
+            "readOnly": true
+          },
+          "sortingCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of saved sorting levels. At most 10 levels are allowed in total. Left out while timeline record sorting is off.",
+            "example": 2,
+            "readOnly": true
+          }
+        },
+        "readOnly": true
       },
       "CoverImageDto": {
         "type": "object",
@@ -6142,6 +8129,7 @@
           "redrock/cust",
           "redrock/teamob",
           "redrock/role",
+          "redrock/alvper",
           "ims/user",
           "member",
           "groupmember",
@@ -6458,13 +8446,13 @@
           },
           "role": {
             "type": "string",
-            "description": "Role granted to the subject on new records. Records support only VIEWER (\"View record\") or EDITOR (\"Manage record\") — MANAGER is rejected.",
+            "description": "Role granted to the subject on new records. Records support only viewer (\"View record\") or editor (\"Manage record\") — manager is rejected.",
             "enum": [
               "viewer",
               "editor",
               "manager"
             ],
-            "example": "EDITOR"
+            "example": "editor"
           },
           "displayName": {
             "type": "string",
@@ -7646,6 +9634,66 @@
           "recordIds"
         ]
       },
+      "RecordExportViewStateDto": {
+        "type": "object",
+        "description": "Current (possibly unsaved) view filter/grouping/sorting/row coloring to export with; each omitted aspect falls back to the saved view's value",
+        "properties": {
+          "filters": {
+            "type": "array",
+            "description": "View filter, in the same JSON format as a view's saved filter",
+            "items": {}
+          },
+          "grouping": {
+            "type": "array",
+            "description": "View grouping levels, as field ids or {fieldId, direction} objects",
+            "items": {
+              "$ref": "#/components/schemas/RecordGrouping"
+            }
+          },
+          "sorting": {
+            "type": "array",
+            "description": "View sorting levels",
+            "items": {
+              "$ref": "#/components/schemas/RecordSorting"
+            }
+          },
+          "coloring": {
+            "$ref": "#/components/schemas/Coloring",
+            "description": "Table view row coloring, in the same JSON format as a table view's saved metadata.coloring; used for Excel cell fills"
+          }
+        }
+      },
+      "RecordGrouping": {
+        "type": "object",
+        "properties": {
+          "fieldId": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        }
+      },
+      "RecordSorting": {
+        "type": "object",
+        "properties": {
+          "fieldId": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        }
+      },
+      "StreamingResponseBody": {},
       "CreateAccessRequestDto": {
         "type": "object",
         "description": "Request body for creating an access request",
@@ -7952,7 +10000,6 @@
           }
         }
       },
-      "StreamingResponseBody": {},
       "CursorResponseFieldDto": {
         "type": "object",
         "description": "Cursor-paginated list of fields",
